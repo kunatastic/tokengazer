@@ -43,6 +43,18 @@ export function chunkByDay(rows, size = 500) {
   return out;
 }
 
+const lastPushPath = (home) => join(home, '.tokengazer/last-push');
+
+// Half an hour short of 12h, so an hourly check that fires slightly early still counts as the 12th.
+const PUSH_INTERVAL_MS = 11.5 * 36e5;
+
+export function pushDue(home, now = Date.now()) {
+  let last;
+  try { last = Date.parse(readFileSync(lastPushPath(home), 'utf8')); } catch { return true; }
+  const elapsed = now - last;
+  return !(elapsed >= 0 && elapsed < PUSH_INTERVAL_MS);
+}
+
 export async function push({ home, host, fetchImpl = fetch }) {
   const config = readConfig(home);
   if (!config?.api_key) throw new Error('not logged in — run: npx tokengazer login');
@@ -57,6 +69,7 @@ export async function push({ home, host, fetchImpl = fetch }) {
     if (!res.ok) throw new Error(`push failed: ${res.status} ${await res.text()}`);
     stored += (await res.json()).stored;
   }
+  writeFileSync(lastPushPath(home), new Date().toISOString());
   return stored;
 }
 
@@ -196,7 +209,7 @@ export async function login({ home, host = DEFAULT_HOST, log = console.log }) {
   writeConfig(home, { api_key, login: user, machine_id, host });
   log(`✓ Signed in as @${user}`);
   installSchedule(home);
-  log('✓ Auto-refresh every hour');
+  log('✓ Auto-refresh twice a day');
   log(`✓ Pushed ${await push({ home })} daily rows`);
   const tip = cleanupTip(home);
   if (tip) log(`\n  ${tip}`);

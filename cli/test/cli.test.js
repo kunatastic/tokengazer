@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chunk, chunkByDay, isNewer, latestVersion, push, logout, scheduleCommand, writeConfig, readConfig } from '../src/cli.js';
+import { chunk, chunkByDay, isNewer, latestVersion, push, pushDue, logout, scheduleCommand, writeConfig, readConfig } from '../src/cli.js';
 
 function fakeHomeWithConfigAndCodexLog() {
   const home = mkdtempSync(join(tmpdir(), 'tg-'));
@@ -89,4 +90,42 @@ test('latestVersion returns the newer npm version, or null when current or offli
   assert.equal(await latestVersion({ fetchImpl: npm('0.2.0'), current: '0.1.1' }), '0.2.0');
   assert.equal(await latestVersion({ fetchImpl: npm('0.1.1'), current: '0.1.1' }), null);
   assert.equal(await latestVersion({ fetchImpl: async () => { throw new Error('offline'); }, current: '0.1.1' }), null);
+});
+
+const HOUR = 36e5;
+const pushAt = async (home, status = 200) => {
+  await push({ home, host: 'https://h', fetchImpl: async () => new Response('{"stored":1}', { status }) }).catch(() => {});
+  return Date.now();
+};
+
+test('pushDue: true before the first upload', () => assert.equal(pushDue(fakeHomeWithConfigAndCodexLog()), true));
+
+test('pushDue: hourly checks upload on the 12th tick, not before', async () => {
+  const home = fakeHomeWithConfigAndCodexLog();
+  const pushed = await pushAt(home);
+  assert.equal(pushDue(home, pushed + 11 * HOUR), false);
+  assert.equal(pushDue(home, pushed + 12 * HOUR - 60_000), true);
+});
+
+test('pushDue: a failed upload is retried on the next check', async () => {
+  const home = fakeHomeWithConfigAndCodexLog();
+  await pushAt(home, 500);
+  assert.equal(pushDue(home), true);
+});
+
+test('pushDue: a last upload in the future (clock moved back) does not block uploads', async () => {
+  const home = fakeHomeWithConfigAndCodexLog();
+  const pushed = await pushAt(home);
+  assert.equal(pushDue(home, pushed - 48 * HOUR), true);
+});
+
+test('bin: push from a background job skips when not due; --force uploads', async () => {
+  const home = fakeHomeWithConfigAndCodexLog();
+  writeConfig(home, { ...readConfig(home), host: 'http://127.0.0.1:1' });
+  await pushAt(home);
+  const bin = (...args) => spawnSync(process.execPath, [new URL('../bin/tokengazer.js', import.meta.url).pathname, 'push', ...args], { env: { ...process.env, HOME: home }, encoding: 'utf8' });
+  const skipped = bin();
+  assert.equal(skipped.status, 0, skipped.stderr);
+  assert.match(skipped.stdout, /Skipped/);
+  assert.equal(bin('--force').status, 1);
 });

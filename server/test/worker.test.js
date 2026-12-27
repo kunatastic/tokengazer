@@ -66,3 +66,15 @@ test('PUBLIC_HOST overrides the request origin in links', async () => {
   const res = await handler.fetch(new Request('https://h/llms.txt'), { ...env, PUBLIC_HOST: 'https://tokengazer.vercel.app' });
   assert.match(await res.text(), /https:\/\/tokengazer\.vercel\.app\/<github-username>\.svg/);
 });
+
+const CDN = 'vercel-cdn-cache-control';
+for (const path of ['/kunatastic.svg', '/kunatastic', '/kunatastic.json']) {
+  test(`GET ${path} is held by the CDN for 6 hours`, async () => assert.equal((await get(path)).headers.get(CDN), 'max-age=21600'));
+}
+test('a card without data is not held for 6 hours, so a first upload shows up', async () => {
+  const noRows = { DB: db([{ github_id: 1, login: 'kunatastic' }], []) };
+  assert.equal((await get('/nobody.svg')).headers.get(CDN), null);
+  for (const path of ['/kunatastic.svg', '/kunatastic', '/kunatastic.json']) {
+    assert.equal((await handler.fetch(new Request(`https://h${path}`), noRows)).headers.get(CDN), null, path);
+  }
+});
