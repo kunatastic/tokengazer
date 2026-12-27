@@ -78,3 +78,11 @@ test('a card without data is not held for 6 hours, so a first upload shows up', 
     assert.equal((await handler.fetch(new Request(`https://h${path}`), noRows)).headers.get(CDN), null, path);
   }
 });
+
+test('GET / shows the example graph, and still loads when the database fails', async () => {
+  assert.match(await (await get('/')).text(), /class="year"/);
+  const down = { DB: { prepare: () => ({ bind: () => ({ first: async () => { throw new Error('D1 down'); } }) }) } };
+  const res = await handler.fetch(new Request('https://h/'), down);
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /npx tokengazer/);
+});

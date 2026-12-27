@@ -63,7 +63,7 @@ test('agent setup provides a complete, reviewable prompt on landing and profile 
   for (const html of [renderLanding('https://h'), renderPage('alice', s, [], 2026, 'https://h')]) {
     const prompt = html.match(/<textarea[^>]*id="agent-prompt"[^>]*>([\s\S]*?)<\/textarea>/)?.[1];
     assert.ok(prompt, 'setup prompt is available without JavaScript');
-    for (const expected of ['Node.js 20', 'macOS or Linux', 'npx --yes tokengazer', 'npx --yes tokengazer login', 'npx --yes tokengazer push --force', 'browser', 'public', 'twice a day', 'Never print']) {
+    for (const expected of ['Node.js 20', 'macOS or Linux', 'npx --yes tokengazer', 'npx --yes tokengazer login', 'browser', 'public', 'background job', 'Ask before', 'Never print']) {
       assert.ok(prompt.includes(expected), expected);
     }
     assert.match(html, /<dialog[^>]*aria-labelledby="agent-title"/);
@@ -81,4 +81,41 @@ test('empty profiles explain how to publish usage and keep the setup option', ()
   assert.match(html, /No model usage yet/);
   assert.match(html, /Add your agent/);
   assert.match(html, /data-copy-target="embed-code"/);
+});
+
+test('landing: hero graph and totals come from the example profile', () => {
+  const s = summarize([{ ...r, day: '2026-11-12', input: 3e9 }, { ...r, day: '2026-11-11', input: 1e6 }], '2026-11-12');
+  const html = renderLanding('https://h', s, '2026-11-12');
+  assert.match(html, /class="c4"[^>]*data-day="2026-11-12" data-v="3\.0B"/);
+  assert.match(html, /<dt>Busiest day, Nov 12<\/dt><dd>3\.0B<\/dd>/);
+});
+
+test('landing: renders without the graph when there is no example data', () => {
+  const html = renderLanding('https://h');
+  assert.match(html, /npx tokengazer login/);
+  assert.doesNotMatch(html, /class="year"|class="totals"|undefined|NaN/);
+});
+
+test('landing: the visible agent steps match the copied prompt', () => {
+  const html = renderLanding('https://h');
+  const text = (h) => h.replace(/<[^>]+>/g, '').replace(/`/g, '');
+  const copied = text(html.match(/<textarea[^>]*id="agent-prompt"[^>]*>([\s\S]*?)<\/textarea>/)[1]);
+  const steps = [...html.match(/class="prompt">([\s\S]*?)<\/div>/)[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => text(m[1]));
+  assert.equal(steps.length, 5);
+  steps.forEach((step, i) => assert.ok(copied.includes(`${i + 1}. ${step}`), step));
+});
+
+test('card: month labels never overlap', () => {
+  for (const today of ['2026-12-27', '2026-11-12', '2027-01-31', '2026-06-01']) {
+    const xs = [...renderCard('k', summarize([{ ...r, day: today, input: 1 }], today), today).matchAll(/<text x="(\d+)" y="226">/g)].map((m) => Number(m[1]));
+    xs.slice(1).forEach((x, i) => assert.ok(x - xs[i] >= 45, `${today}: ${xs[i]} and ${x}`));
+  }
+});
+
+test('profile: long model lists collapse and unpriced models do not claim to cost $0', () => {
+  const rows = [...Array(7)].map((_, i) => ({ ...r, model: `unknown-${i}`, day: '2026-11-12', input: 1000 * (i + 1) }));
+  const html = renderPage('k', summarize(rows, '2026-11-12'), [2026], 2026, 'https://h');
+  assert.match(html, /2 more models/);
+  assert.match(html, /No price/);
+  assert.doesNotMatch(html, /<td>\$0<\/td>/);
 });
