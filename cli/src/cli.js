@@ -1,4 +1,5 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline/promises';
 import { randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -7,7 +8,7 @@ import { scan } from './logs.js';
 
 export const DEFAULT_HOST = process.env.TOKENGAZER_HOST || config.HOST;
 export const GITHUB_CLIENT_ID = process.env.TOKENGAZER_GITHUB_CLIENT_ID || config.GITHUB_CLIENT_ID;
-const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const JOB_MARKER = 'tokengazer@';
 const LABEL = 'dev.tokengazer.push';
 
@@ -42,6 +43,18 @@ export function chunkByDay(rows, size = 500) {
   return out;
 }
 
+const lastPushPath = (home) => join(home, '.tokengazer/last-push');
+
+// Half an hour short of 12h, so an hourly check that fires slightly early still counts as the 12th.
+const PUSH_INTERVAL_MS = 11.5 * 36e5;
+
+export function pushDue(home, now = Date.now()) {
+  let last;
+  try { last = Date.parse(readFileSync(lastPushPath(home), 'utf8')); } catch { return true; }
+  const elapsed = now - last;
+  return !(elapsed >= 0 && elapsed < PUSH_INTERVAL_MS);
+}
+
 export async function push({ home, host, fetchImpl = fetch }) {
   const config = readConfig(home);
   if (!config?.api_key) throw new Error('not logged in — run: npx tokengazer login');
@@ -56,6 +69,7 @@ export async function push({ home, host, fetchImpl = fetch }) {
     if (!res.ok) throw new Error(`push failed: ${res.status} ${await res.text()}`);
     stored += (await res.json()).stored;
   }
+  writeFileSync(lastPushPath(home), new Date().toISOString());
   return stored;
 }
 
@@ -91,8 +105,8 @@ const run = (cmd, args, input) => {
   try { return execFileSync(cmd, args, { input, stdio: ['pipe', 'pipe', 'ignore'] }).toString(); } catch { return ''; }
 };
 
-export function installSchedule(home) {
-  const s = scheduleCommand(process.platform, process.execPath, home);
+export function installSchedule(home, version = VERSION) {
+  const s = scheduleCommand(process.platform, process.execPath, home, version);
   if (s.file) {
     mkdirSync(join(home, 'Library/LaunchAgents'), { recursive: true });
     writeFileSync(s.file, s.content);
@@ -114,6 +128,56 @@ export function removeSchedule(home) {
     const current = run('crontab', ['-l']);
     if (current.includes(JOB_MARKER)) run('crontab', ['-'], current.split('\n').filter((l) => !l.includes(JOB_MARKER)).join('\n'));
   }
+}
+
+export function isNewer(a, b) {
+  const [x, y] = [a, b].map((v) => v.split('-')[0].split('.').map(Number));
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+
+export async function latestVersion({ fetchImpl = fetch, current = VERSION } = {}) {
+  try {
+    const res = await fetchImpl('https://registry.npmjs.org/tokengazer/latest', { signal: AbortSignal.timeout(1500) });
+    const { version } = await res.json();
+    return isNewer(version, current) ? version : null;
+  } catch { return null; }
+}
+
+const SETTLE_MS = 24 * 36e5;
+
+// Unattended updates wait a day, which leaves time to unpublish, deprecate or untag a bad release.
+export async function settledVersion({ fetchImpl = fetch, current = VERSION, now = Date.now() } = {}) {
+  try {
+    const res = await fetchImpl('https://registry.npmjs.org/tokengazer', { signal: AbortSignal.timeout(10_000) });
+    const { versions, time, 'dist-tags': { latest } } = await res.json();
+    return Object.keys(versions)
+      .filter((v) => !v.includes('-') && !versions[v].deprecated && now - Date.parse(time[v]) >= SETTLE_MS)
+      .filter((v) => isNewer(v, current) && !isNewer(v, latest))
+      .reduce((best, v) => (best && isNewer(best, v) ? best : v), null);
+  } catch { return null; }
+}
+
+// The scheduled job stays pinned and hands over per run: reloading a launchd job from inside itself kills it.
+export async function pushWithNewer({ findVersion = settledVersion, spawnImpl = spawnSync } = {}) {
+  const version = await findVersion();
+  if (!version) return false;
+  const r = spawnImpl(join(dirname(process.execPath), 'npx'), ['-y', `tokengazer@${version}`, 'push'], { stdio: 'inherit', timeout: 10 * 60_000 });
+  return r.status === 0;
+}
+
+// Returns true when the newer version took over this run.
+export async function offerUpdate(home, args) {
+  const latest = await latestVersion();
+  if (!latest) return false;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await rl.question(`  tokengazer ${latest} is out (you have ${VERSION}). Update now? [Y/n] `).catch(() => 'n');
+  rl.close();
+  if (/^n/i.test(answer.trim())) return false;
+  if (readConfig(home)?.api_key) installSchedule(home, latest);
+  const r = spawnSync(join(dirname(process.execPath), 'npx'), ['-y', `tokengazer@${latest}`, ...args], { stdio: 'inherit' });
+  process.exitCode = r.status ?? 1;
+  return true;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -167,7 +231,7 @@ export async function login({ home, host = DEFAULT_HOST, log = console.log }) {
   writeConfig(home, { api_key, login: user, machine_id, host });
   log(`✓ Signed in as @${user}`);
   installSchedule(home);
-  log('✓ Auto-refresh every hour');
+  log('✓ Auto-refresh twice a day, with automatic updates');
   log(`✓ Pushed ${await push({ home })} daily rows`);
   const tip = cleanupTip(home);
   if (tip) log(`\n  ${tip}`);

@@ -11,7 +11,7 @@ A GitHub-style contribution graph for the AI tokens you burn in Claude Code and 
 
 ```sh
 npx tokengazer          # your stats, locally — nothing is uploaded
-npx tokengazer login    # sign in with GitHub, publish your card, refresh hourly
+npx tokengazer login    # sign in with GitHub, publish your card, refresh twice a day
 ```
 
 `login` prints a snippet to paste anywhere Markdown renders:
@@ -22,7 +22,7 @@ npx tokengazer login    # sign in with GitHub, publish your card, refresh hourly
 
 | URL | What |
 | --- | --- |
-| `/<github-username>.svg` | Embeddable card (cached 1h) |
+| `/<github-username>.svg` | Embeddable card (cached up to 6h) |
 | `/<github-username>` | Profile page with per-model breakdown |
 | `/<github-username>.json` | Your daily rows, for building your own view |
 
@@ -42,9 +42,13 @@ Only daily totals per tool and model: `day, tool, model, input, output, cache_re
 | | |
 | --- | --- |
 | `tokengazer` | Local summary |
-| `tokengazer login` | GitHub device login, installs an hourly job (launchd on macOS, crontab on Linux), first push |
-| `tokengazer push` | Upload now |
-| `tokengazer logout [--delete]` | Remove the hourly job and local key; `--delete` also erases your data from the server |
+| `tokengazer login` | GitHub device login, installs a job that uploads twice a day (launchd on macOS, crontab on Linux), first push |
+| `tokengazer push [--force]` | Upload now. Without a terminal, skips if the last upload was under 12 hours ago unless `--force` is given |
+| `tokengazer logout [--delete]` | Remove the background job and local key; `--delete` also erases your data from the server |
+
+When a newer version is on npm, interactive runs ask to update. Saying yes moves the background job to the new version and reruns your command with it.
+
+The background job updates itself: before each upload it looks for a newer npm release that is at least 24 hours old and runs that one. If that fails, the installed version uploads instead.
 
 ## Development
 

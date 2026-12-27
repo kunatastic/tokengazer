@@ -63,7 +63,7 @@ test('agent setup provides a complete, reviewable prompt on landing and profile 
   for (const html of [renderLanding('https://h'), renderPage('alice', s, [], 2026, 'https://h')]) {
     const prompt = html.match(/<textarea[^>]*id="agent-prompt"[^>]*>([\s\S]*?)<\/textarea>/)?.[1];
     assert.ok(prompt, 'setup prompt is available without JavaScript');
-    for (const expected of ['Node.js 20', 'macOS or Linux', 'npx --yes tokengazer', 'npx --yes tokengazer login', 'npx --yes tokengazer push', 'browser', 'public', 'hourly', 'Never print']) {
+    for (const expected of ['Node.js 20', 'macOS or Linux', 'npx --yes tokengazer', 'npx --yes tokengazer login', 'npx --yes tokengazer push --force', 'browser', 'public', 'twice a day', 'Never print']) {
       assert.ok(prompt.includes(expected), expected);
     }
     assert.match(html, /<dialog[^>]*aria-labelledby="agent-title"/);
