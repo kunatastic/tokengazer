@@ -48,6 +48,8 @@ Only daily totals per tool and model: `day, tool, model, input, output, cache_re
 
 When a newer version is on npm, interactive runs ask to update. Saying yes moves the background job to the new version and reruns your command with it.
 
+The background job updates itself: before each upload it looks for a newer npm release that is at least 24 hours old and runs that one. If that fails, the installed version uploads instead.
+
 ## Development
 
 ```sh

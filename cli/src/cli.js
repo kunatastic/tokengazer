@@ -144,6 +144,28 @@ export async function latestVersion({ fetchImpl = fetch, current = VERSION } = {
   } catch { return null; }
 }
 
+const SETTLE_MS = 24 * 36e5;
+
+// Unattended updates wait a day, which leaves time to unpublish, deprecate or untag a bad release.
+export async function settledVersion({ fetchImpl = fetch, current = VERSION, now = Date.now() } = {}) {
+  try {
+    const res = await fetchImpl('https://registry.npmjs.org/tokengazer', { signal: AbortSignal.timeout(10_000) });
+    const { versions, time, 'dist-tags': { latest } } = await res.json();
+    return Object.keys(versions)
+      .filter((v) => !v.includes('-') && !versions[v].deprecated && now - Date.parse(time[v]) >= SETTLE_MS)
+      .filter((v) => isNewer(v, current) && !isNewer(v, latest))
+      .reduce((best, v) => (best && isNewer(best, v) ? best : v), null);
+  } catch { return null; }
+}
+
+// The scheduled job stays pinned and hands over per run: reloading a launchd job from inside itself kills it.
+export async function pushWithNewer({ findVersion = settledVersion, spawnImpl = spawnSync } = {}) {
+  const version = await findVersion();
+  if (!version) return false;
+  const r = spawnImpl(join(dirname(process.execPath), 'npx'), ['-y', `tokengazer@${version}`, 'push'], { stdio: 'inherit', timeout: 10 * 60_000 });
+  return r.status === 0;
+}
+
 // Returns true when the newer version took over this run.
 export async function offerUpdate(home, args) {
   const latest = await latestVersion();
@@ -209,7 +231,7 @@ export async function login({ home, host = DEFAULT_HOST, log = console.log }) {
   writeConfig(home, { api_key, login: user, machine_id, host });
   log(`✓ Signed in as @${user}`);
   installSchedule(home);
-  log('✓ Auto-refresh twice a day');
+  log('✓ Auto-refresh twice a day, with automatic updates');
   log(`✓ Pushed ${await push({ home })} daily rows`);
   const tip = cleanupTip(home);
   if (tip) log(`\n  ${tip}`);

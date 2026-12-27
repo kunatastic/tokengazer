@@ -142,7 +142,7 @@ lookup?.elements.username.addEventListener('input', event => event.target.setCus
 const AGENT_PROMPT = `Set up TokenGazer on my machine to track my Claude Code and Codex token usage and publish my contribution card.
 
 1. Check that this is macOS or Linux and Node.js 20 or newer with npm/npx is available. If a prerequisite is missing, explain what I need rather than installing system software without asking.
-2. Run npx --yes tokengazer to show my local usage. Explain that login publishes daily totals per tool and model on a public GitHub-linked profile and installs a background job that uploads twice a day. Prompts, code, file paths and project names are not uploaded.
+2. Run npx --yes tokengazer to show my local usage. Explain that login publishes daily totals per tool and model on a public GitHub-linked profile and installs a background job that uploads twice a day and runs newer npm releases of tokengazer automatically once they are 24 hours old. Prompts, code, file paths and project names are not uploaded.
 3. Run npx --yes tokengazer login in a persistent terminal session. Show me the GitHub verification URL and device code immediately, and keep the process running while I authorize it in my browser. Let me complete authorization myself. Never ask for my GitHub password or access token.
 4. After login succeeds, run npx --yes tokengazer push --force and confirm it succeeds. If there are no usage logs, say so rather than claiming that data was uploaded. Show my profile URL and Markdown embed snippet from the CLI output, and explain that sync runs twice a day.
 5. Never print or share the contents of ~/.tokengazer/config.json or any API keys. If setup fails, show the error and the next step; do not claim the connection succeeded.
@@ -240,7 +240,7 @@ Prompts, code, file paths and project names never leave the user's machine. GitH
 ## Usage
 
 - \`npx tokengazer\`: print local stats. Nothing is uploaded.
-- \`npx tokengazer login\`: GitHub device login, installs a job that uploads twice a day (launchd on macOS, crontab on Linux), first push.
+- \`npx tokengazer login\`: GitHub device login, installs a job that uploads twice a day (launchd on macOS, crontab on Linux) and runs newer npm releases automatically once they are 24 hours old, first push.
 - \`npx tokengazer push\`: upload now. Without a terminal, skips if the last upload was under 12 hours ago; add \`--force\` to override.
 - \`npx tokengazer logout [--delete]\`: remove the background job and local key; \`--delete\` also erases the user's data from the server.
 

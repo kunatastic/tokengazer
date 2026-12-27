@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chunk, chunkByDay, isNewer, latestVersion, push, pushDue, logout, scheduleCommand, writeConfig, readConfig } from '../src/cli.js';
+import { chunk, chunkByDay, isNewer, pushWithNewer, settledVersion, latestVersion, push, pushDue, logout, scheduleCommand, writeConfig, readConfig } from '../src/cli.js';
 
 function fakeHomeWithConfigAndCodexLog() {
   const home = mkdtempSync(join(tmpdir(), 'tg-'));
@@ -128,4 +128,40 @@ test('bin: push from a background job skips when not due; --force uploads', asyn
   assert.equal(skipped.status, 0, skipped.stderr);
   assert.match(skipped.stdout, /Skipped/);
   assert.equal(bin('--force').status, 1);
+});
+
+const NOW = Date.parse('2026-12-27T12:00:00Z');
+const registry = (hoursOld, { latest = Object.keys(hoursOld).at(-1), deprecated = [] } = {}) => async () => Response.json({
+  'dist-tags': { latest },
+  versions: Object.fromEntries(Object.keys(hoursOld).map((v) => [v, deprecated.includes(v) ? { deprecated: 'bad' } : {}])),
+  time: Object.fromEntries(Object.entries(hoursOld).map(([v, h]) => [v, new Date(NOW - h * HOUR).toISOString()])),
+});
+const settled = (fetchImpl) => settledVersion({ fetchImpl, current: '0.1.3', now: NOW });
+
+test('settledVersion: a release is ignored until it is 24 hours old', async () => {
+  assert.equal(await settled(registry({ '0.1.3': 99, '0.1.4': 23 })), null);
+  assert.equal(await settled(registry({ '0.1.3': 99, '0.1.4': 24 })), '0.1.4');
+});
+test('settledVersion: falls back to the newest release that is old enough', async () =>
+  assert.equal(await settled(registry({ '0.1.9': 50, '0.1.10': 30, '0.1.11': 1 })), '0.1.10'));
+test('settledVersion: skips deprecated and prerelease versions', async () =>
+  assert.equal(await settled(registry({ '0.1.4': 90, '0.1.5': 50, '0.2.0-beta': 50 }, { latest: '0.1.5', deprecated: ['0.1.5'] })), '0.1.4'));
+test('settledVersion: moving the latest tag back pulls a release', async () =>
+  assert.equal(await settled(registry({ '0.1.3': 99, '0.1.4': 50 }, { latest: '0.1.3' })), null));
+test('settledVersion: null when offline or npm answers with an error', async () => {
+  assert.equal(await settled(async () => { throw new Error('offline'); }), null);
+  assert.equal(await settled(async () => Response.json({ error: 'down' }, { status: 503 })), null);
+});
+
+test('pushWithNewer: runs push from the settled version', async () => {
+  const calls = [];
+  const spawnImpl = (cmd, args) => (calls.push([cmd, args]), { status: 0 });
+  assert.equal(await pushWithNewer({ findVersion: async () => '0.1.4', spawnImpl }), true);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0][0], /npx$/);
+  assert.deepEqual(calls[0][1], ['-y', 'tokengazer@0.1.4', 'push']);
+});
+test('pushWithNewer: false when there is no newer version or it fails, so this version uploads', async () => {
+  assert.equal(await pushWithNewer({ findVersion: async () => null, spawnImpl: () => assert.fail('must not spawn') }), false);
+  assert.equal(await pushWithNewer({ findVersion: async () => '0.1.4', spawnImpl: () => ({ status: 1 }) }), false);
 });
