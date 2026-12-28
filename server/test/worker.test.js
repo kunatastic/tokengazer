@@ -30,7 +30,7 @@ test('GET /<Login>.svg is case-insensitive and cached for an hour', async () => 
   const res = await get('/Kunatastic.svg');
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
-  assert.equal(res.headers.get('cache-control'), 'public, max-age=3600');
+  assert.equal(res.headers.get('cache-control'), 'public, no-transform, max-age=3600');
   assert.match(await res.text(), /5\.0B TOKENS/);
 });
 test('GET unknown user svg → 200 not-tracking card', async () => {
@@ -86,3 +86,9 @@ test('GET / shows the example graph, and still loads when the database fails', a
   assert.equal(res.status, 200);
   assert.match(await res.text(), /npx tokengazer/);
 });
+
+for (const path of ['/', '/kunatastic', '/kunatastic.svg', '/kunatastic.json', '/nobody.svg', '/llms.txt', '/favicon.svg']) {
+  test(`GET ${path} reaches the CDN uncompressed`, async () => {
+    assert.match((await get(path)).headers.get('cache-control'), /\bno-transform\b/);
+  });
+}
