@@ -1,5 +1,5 @@
 import { summarize } from './stats.js';
-import { logoSvg, renderCard, renderLanding, renderLlms, renderPage, renderStats } from './render.js';
+import { EXAMPLE, logoSvg, renderCard, renderLanding, renderLlms, renderPage, renderStats } from './render.js';
 
 const FIELDS = ['input', 'output', 'cache_read', 'cache_write', 'reasoning'];
 const MAX_ROWS = 500;
@@ -146,6 +146,12 @@ async function publicRoute(url, env, host) {
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...cdn } });
 }
 
+async function landing(env, host) {
+  const today = utcToday();
+  const example = await loadUser(env, EXAMPLE).catch(() => null);
+  return new Response(renderLanding(host, summarize(example?.rows ?? [], today), today), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+}
+
 async function statsAuthorized(req, env) {
   const given = atob(req.headers.get('authorization')?.match(/^Basic (.+)$/)?.[1] || '').split(':').slice(1).join(':');
   return Boolean(env.STATS_PASSWORD) && (await sha256(given)) === (await sha256(env.STATS_PASSWORD));
@@ -186,7 +192,7 @@ export default {
     if (route === 'DELETE /api/me') return deleteMe(req, env);
     if (route === 'GET /favicon.svg') return new Response(logoSvg({ tile: true }), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (route === 'GET /stats') return stats(req, env);
-    if (route === 'GET /') return new Response(renderLanding(host), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+    if (route === 'GET /') return landing(env, host);
     if (route === 'GET /llms.txt') return new Response(renderLlms(host), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
     if (req.method === 'GET') return publicRoute(url, env, host);
     return new Response('not found', { status: 404 });
