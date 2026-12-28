@@ -4,6 +4,7 @@ import { EXAMPLE, logoSvg, renderCard, renderLanding, renderLlms, renderPage, re
 const FIELDS = ['input', 'output', 'cache_read', 'cache_write', 'reasoning'];
 const MAX_ROWS = 500;
 const CEILING = 10_000_000_000;
+// no-transform: Vercel caches one encoding for everyone, so Cloudflare must hand it uncompressed bodies.
 const CDN_TTL_SECONDS = 6 * 3600;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -135,21 +136,21 @@ async function publicRoute(url, env, host) {
   const cdn = user?.rows.length ? { 'vercel-cdn-cache-control': `max-age=${CDN_TTL_SECONDS}` } : {};
   if (ext === '.svg') {
     const svg = renderCard(user?.login ?? login, user ? summarize(user.rows, today) : null, today);
-    return new Response(svg, { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=3600', ...cdn } });
+    return new Response(svg, { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, no-transform, max-age=3600', ...cdn } });
   }
   if (!user) return new Response('not found', { status: 404 });
-  if (ext === '.json') return json(user, 200, { 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', ...cdn });
+  if (ext === '.json') return json(user, 200, { 'cache-control': 'public, no-transform, max-age=300', 'access-control-allow-origin': '*', ...cdn });
   const years = [...new Set(user.rows.map((r) => Number(r.day.slice(0, 4))))].sort((a, b) => b - a);
   const asked = Number(url.searchParams.get('year'));
   const year = years.includes(asked) ? asked : years[0] ?? Number(today.slice(0, 4));
   const html = renderPage(user.login, summarize(user.rows, today), years, year, host);
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...cdn } });
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, no-transform, max-age=300', ...cdn } });
 }
 
 async function landing(env, host) {
   const today = utcToday();
   const example = await loadUser(env, EXAMPLE).catch(() => null);
-  return new Response(renderLanding(host, summarize(example?.rows ?? [], today), today), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+  return new Response(renderLanding(host, summarize(example?.rows ?? [], today), today), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, no-transform, max-age=3600' } });
 }
 
 async function statsAuthorized(req, env) {
@@ -190,10 +191,10 @@ export default {
     if (route === 'POST /api/login') return login(req, env);
     if (route === 'POST /api/push') return push(req, env);
     if (route === 'DELETE /api/me') return deleteMe(req, env);
-    if (route === 'GET /favicon.svg') return new Response(logoSvg({ tile: true }), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
+    if (route === 'GET /favicon.svg') return new Response(logoSvg({ tile: true }), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, no-transform, max-age=86400' } });
     if (route === 'GET /stats') return stats(req, env);
     if (route === 'GET /') return landing(env, host);
-    if (route === 'GET /llms.txt') return new Response(renderLlms(host), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+    if (route === 'GET /llms.txt') return new Response(renderLlms(host), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, no-transform, max-age=3600' } });
     if (req.method === 'GET') return publicRoute(url, env, host);
     return new Response('not found', { status: 404 });
   },
