@@ -55,7 +55,7 @@ test('POST /api/push without key → 401', async () => {
 test('GET / serves the landing page with install commands', async () => {
   const res = await get('/');
   assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8');
-  assert.match(await res.text(), /npx tokengazer login/);
+  assert.match(await res.text(), /<code id="local-command">npx tokengazer<\/code>/);
 });
 test('GET /llms.txt describes the endpoints for this host', async () => {
   const body = await (await get('/llms.txt')).text();

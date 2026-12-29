@@ -92,7 +92,7 @@ test('landing: hero graph and totals come from the example profile', () => {
 
 test('landing: renders without the graph when there is no example data', () => {
   const html = renderLanding('https://h');
-  assert.match(html, /npx tokengazer login/);
+  assert.match(html, /<code id="local-command">npx tokengazer<\/code>/);
   assert.doesNotMatch(html, /class="year"|class="totals"|undefined|NaN/);
 });
 

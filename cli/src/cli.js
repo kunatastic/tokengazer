@@ -166,14 +166,20 @@ export async function pushWithNewer({ findVersion = settledVersion, spawnImpl = 
   return r.status === 0;
 }
 
+async function askTerminal(question) {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const closed = new Promise((resolve) => rl.once('close', () => resolve(null)));
+  const answer = await Promise.race([rl.question(question).catch(() => null), closed]);
+  rl.close();
+  return answer;
+}
+
 // Returns true when the newer version took over this run.
 export async function offerUpdate(home, args) {
   const latest = await latestVersion();
   if (!latest) return false;
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await rl.question(`  tokengazer ${latest} is out (you have ${VERSION}). Update now? [Y/n] `).catch(() => 'n');
-  rl.close();
-  if (/^n/i.test(answer.trim())) return false;
+  const answer = await askTerminal(`  tokengazer ${latest} is out (you have ${VERSION}). Update now? [Y/n] `);
+  if (answer === null || /^n/i.test(answer.trim())) return false;
   if (readConfig(home)?.api_key) installSchedule(home, latest);
   const r = spawnSync(join(dirname(process.execPath), 'npx'), ['-y', `tokengazer@${latest}`, ...args], { stdio: 'inherit' });
   process.exitCode = r.status ?? 1;
@@ -238,6 +244,12 @@ export async function login({ home, host = DEFAULT_HOST, log = console.log }) {
   log(`\n  Your card:    ${host}/${user}.svg\n  Your profile: ${host}/${user}\n`);
 }
 
+export async function offerLogin(home, { ask = askTerminal, loginImpl = login } = {}) {
+  if (readConfig(home)?.api_key) return;
+  const answer = await ask('  Log in with GitHub to publish your card? Your daily token totals become public\n  and refresh twice a day in the background. [Y/n] ');
+  if (answer !== null && /^(y|yes)?$/i.test(answer.trim())) await loginImpl({ home });
+}
+
 export async function logout({ home, deleteData = false, log = console.log, unschedule = removeSchedule }) {
   const config = readConfig(home);
   if (deleteData && config?.api_key) {
@@ -269,6 +281,6 @@ export function summary(home) {
     ...[...days].sort().slice(-7).map((d) => `  ${d}  ${fmt(sum((r) => r.day === d)).padStart(6)}`),
   ];
   const config = readConfig(home);
-  lines.push('', config?.api_key ? `  Profile: ${config.host}/${config.login}` : '  Publish your graph: npx tokengazer login');
+  if (config?.api_key) lines.push('', `  Profile: ${config.host}/${config.login}`);
   return lines.join('\n');
 }
