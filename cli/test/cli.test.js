@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chunk, chunkByDay, isNewer, pushWithNewer, settledVersion, latestVersion, push, pushDue, logout, scheduleCommand, writeConfig, readConfig } from '../src/cli.js';
+import { offerLogin, chunk, chunkByDay, isNewer, pushWithNewer, settledVersion, latestVersion, push, pushDue, logout, scheduleCommand, writeConfig, readConfig } from '../src/cli.js';
 
 function fakeHomeWithConfigAndCodexLog() {
   const home = mkdtempSync(join(tmpdir(), 'tg-'));
@@ -164,4 +164,31 @@ test('pushWithNewer: runs push from the settled version', async () => {
 test('pushWithNewer: false when there is no newer version or it fails, so this version uploads', async () => {
   assert.equal(await pushWithNewer({ findVersion: async () => null, spawnImpl: () => assert.fail('must not spawn') }), false);
   assert.equal(await pushWithNewer({ findVersion: async () => '0.1.4', spawnImpl: () => ({ status: 1 }) }), false);
+});
+
+test('offerLogin: Enter or yes logs in, anything else does not', async () => {
+  for (const [answer, expected] of [['', 1], ['y', 1], ['Yes', 1], ['n', 0], ['no', 0], ['what?', 0], [null, 0]]) {
+    let logins = 0;
+    await offerLogin(mkdtempSync(join(tmpdir(), 'tg-')), { ask: async () => answer, loginImpl: async () => { logins++; } });
+    assert.equal(logins, expected, `answer ${JSON.stringify(answer)}`);
+  }
+});
+
+test('offerLogin: says what becomes public, and never asks someone already logged in', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'tg-'));
+  const asked = [];
+  const ask = async (q) => { asked.push(q); return 'n'; };
+  await offerLogin(home, { ask });
+  assert.match(asked[0], /public/);
+  writeConfig(home, { api_key: 'k', login: 'me' });
+  await offerLogin(home, { ask });
+  assert.equal(asked.length, 1);
+});
+
+test('bin: without a terminal, prints how to log in instead of asking', () => {
+  const home = mkdtempSync(join(tmpdir(), 'tg-'));
+  const r = spawnSync(process.execPath, [new URL('../bin/tokengazer.js', import.meta.url).pathname], { env: { ...process.env, HOME: home }, encoding: 'utf8', timeout: 20_000 });
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /npx tokengazer login/);
+  assert.doesNotMatch(r.stdout, /\[Y\/n\]/);
 });

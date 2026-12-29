@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { homedir } from 'node:os';
-import { login, logout, offerUpdate, push, pushDue, pushWithNewer, summary } from '../src/cli.js';
+import { login, logout, offerLogin, offerUpdate, push, pushDue, pushWithNewer, readConfig, summary } from '../src/cli.js';
 
 const home = homedir();
 const [cmd, ...args] = process.argv.slice(2);
@@ -8,7 +8,11 @@ const [cmd, ...args] = process.argv.slice(2);
 try {
   const interactive = process.stdin.isTTY && process.stdout.isTTY && cmd !== 'push';
   if (interactive && (await offerUpdate(home, process.argv.slice(2)))) process.exit();
-  if (!cmd) console.log(`\n${summary(home)}\n`);
+  if (!cmd) {
+    console.log(`\n${summary(home)}\n`);
+    if (interactive) await offerLogin(home);
+    else if (!readConfig(home)?.api_key) console.log('  Publish your graph: npx tokengazer login\n');
+  }
   else if (cmd === 'login') await login({ home });
   else if (cmd === 'push') {
     // No terminal means the hourly job; jobs installed by older versions pass no flag to tell them apart.

@@ -322,8 +322,8 @@ ${s.tokens ? yearGraph(EXAMPLE, s, today, `<a href="/${EXAMPLE}">@${EXAMPLE}</a>
   2026-12-23   34.5M
   2026-12-24   67.9M
   2026-12-27   22.7M</pre></li>
-<li><div><h3>Publish your card</h3><p>Sign in with GitHub and your card goes live at its own link.</p></div>
-<pre class="term"><b>$ npx tokengazer login</b>
+<li><div><h3>Publish your card</h3><p>The same command then asks if you want to publish. Say yes, sign in with GitHub, and your card goes live at its own link.</p></div>
+<pre class="term">  Log in with GitHub to publish your card? [Y/n] <b>y</b>
 
   Open https://github.com/login/device
   and enter code: <em>WDJB-MJHT</em>
@@ -349,7 +349,7 @@ Prompts, code, file paths and project names never leave the user's machine. GitH
 
 ## Usage
 
-- \`npx tokengazer\`: print local stats. Nothing is uploaded.
+- \`npx tokengazer\`: print local stats. Nothing is uploaded. In a terminal, it then asks whether to log in and publish.
 - \`npx tokengazer login\`: GitHub device login, installs a job that uploads twice a day (launchd on macOS, crontab on Linux) and runs newer npm releases automatically once they are 24 hours old, first push.
 - \`npx tokengazer push\`: upload now. Without a terminal, skips if the last upload was under 12 hours ago; add \`--force\` to override.
 - \`npx tokengazer logout [--delete]\`: remove the background job and local key; \`--delete\` also erases the user's data from the server.
