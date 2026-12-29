@@ -14,10 +14,10 @@ npx tokengazer          # your stats, locally — nothing is uploaded
 npx tokengazer login    # sign in with GitHub, publish your card, refresh twice a day
 ```
 
-`login` prints a snippet to paste anywhere Markdown renders:
+`login` prints the link to your live card, an SVG you can use anywhere that shows an image:
 
-```md
-[![tokens](https://tokengazer.dev/<you>.svg)](https://tokengazer.dev/<you>)
+```
+https://tokengazer.dev/<you>.svg
 ```
 
 | URL | What |

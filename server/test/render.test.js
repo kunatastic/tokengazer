@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { summarize } from '../src/stats.js';
-import { renderCard, renderPage, renderLanding, heatLevel } from '../src/render.js';
+import { renderCard, renderPage, renderLanding, renderLlms, heatLevel } from '../src/render.js';
 
 const r = { tool: 'claude', model: 'x', output: 0, cache_read: 0, cache_write: 0, reasoning: 0, estimated: false };
 
@@ -80,7 +80,7 @@ test('empty profiles explain how to publish usage and keep the setup option', ()
   const html = renderPage('alice', summarize([], '2026-11-12'), [], 2026, 'https://h');
   assert.match(html, /No model usage yet/);
   assert.match(html, /Add your agent/);
-  assert.match(html, /data-copy-target="embed-code"/);
+  assert.match(html, /data-copy-target="card-link"/);
 });
 
 test('landing: hero graph and totals come from the example profile', () => {
@@ -118,4 +118,12 @@ test('profile: long model lists collapse and unpriced models do not claim to cos
   assert.match(html, /2 more models/);
   assert.match(html, /No price/);
   assert.doesNotMatch(html, /<td>\$0<\/td>/);
+});
+
+test('pages and llms.txt offer the card as a plain SVG link', () => {
+  const page = renderPage('me', summarize([], '2026-01-01'), [2026], 2026, 'https://h');
+  assert.match(page, /<code id="card-link">https:\/\/h\/me\.svg<\/code>/);
+  assert.match(renderLanding('https://h'), /<code id="card-link">https:\/\/h\/&lt;you&gt;\.svg<\/code>/);
+  assert.match(renderLlms('https://h'), /Card image link: https:\/\/h\/<github-username>\.svg/);
+  for (const out of [page, renderLanding('https://h'), renderLlms('https://h')]) assert.doesNotMatch(out, /!\[tokens\]/);
 });

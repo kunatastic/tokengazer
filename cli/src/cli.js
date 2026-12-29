@@ -235,7 +235,7 @@ export async function login({ home, host = DEFAULT_HOST, log = console.log }) {
   log(`✓ Pushed ${await push({ home })} daily rows`);
   const tip = cleanupTip(home);
   if (tip) log(`\n  ${tip}`);
-  log(`\n  Paste this into your README:\n  [![tokens](${host}/${user}.svg)](${host}/${user})\n`);
+  log(`\n  Your card:    ${host}/${user}.svg\n  Your profile: ${host}/${user}\n`);
 }
 
 export async function logout({ home, deleteData = false, log = console.log, unschedule = removeSchedule }) {
