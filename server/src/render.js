@@ -305,7 +305,7 @@ export function renderLanding(host, s = { tokens: 0, byDay: new Map() }, today =
 <body><div class="wrap">${siteHeader()}<main id="main">
 <section class="top"><h1>Code is cheap.<br><em>Show me the prompt.</em></h1>
 <div class="pitch"><p>A contribution graph for the tokens you burn in Claude Code and Codex.</p>
-<div class="run"><span aria-hidden="true">$</span><code id="local-command">npx tokengazer</code><button class="copy" type="button" data-copy-target="local-command" aria-label="Copy npx tokengazer">Copy</button></div>
+<div class="run"><span aria-hidden="true">$</span><code id="login-command">npx tokengazer login</code><button class="copy" type="button" data-copy-target="login-command" aria-label="Copy npx tokengazer login">Copy</button></div>
 <button class="textlink" type="button" data-agent>Set up with your agent <span aria-hidden="true">→</span></button></div></section>
 ${s.tokens ? yearGraph(EXAMPLE, s, today, `<a href="/${EXAMPLE}">@${EXAMPLE}</a>`) + totals(s) : ''}
 <section class="how" id="how-it-works"><h2>From terminal to timeline.</h2><ol>
