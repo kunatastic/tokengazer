@@ -5,9 +5,9 @@
 
 A GitHub-style contribution graph for the AI tokens you burn in Claude Code and Codex. Embed it in your README, resume or portfolio.
 
-**[tokengazer.vercel.app](https://tokengazer.vercel.app)** · [llms.txt](https://tokengazer.vercel.app/llms.txt)
+**[tokengazer.dev](https://tokengazer.dev)** · [llms.txt](https://tokengazer.dev/llms.txt)
 
-[![tokens](https://tokengazer.vercel.app/kunatastic.svg)](https://tokengazer.vercel.app/kunatastic)
+[![tokens](https://tokengazer.dev/kunatastic.svg)](https://tokengazer.dev/kunatastic)
 
 ```sh
 npx tokengazer          # your stats, locally — nothing is uploaded
@@ -17,7 +17,7 @@ npx tokengazer login    # sign in with GitHub, publish your card, refresh twice 
 `login` prints a snippet to paste anywhere Markdown renders:
 
 ```md
-[![tokens](https://tokengazer.vercel.app/<you>.svg)](https://tokengazer.vercel.app/<you>)
+[![tokens](https://tokengazer.dev/<you>.svg)](https://tokengazer.dev/<you>)
 ```
 
 | URL | What |
