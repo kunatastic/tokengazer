@@ -218,7 +218,7 @@ const AGENT_STEPS = [
   { run: 'npx --yes tokengazer', text: 'Show me my stats. Nothing is uploaded yet.' },
   { text: 'Tell me that login makes my daily token totals public and installs a background job that updates itself. Ask before you continue.' },
   { run: 'npx --yes tokengazer login', text: 'Keep this running, and show me the GitHub link and code so I can approve it in my browser.' },
-  { text: 'Give me my profile link and README snippet.' },
+  { text: 'Give me my profile link and the SVG link to my card.' },
 ];
 const AGENT_RULE = 'If a step fails, show me the error and stop. Never print ~/.tokengazer/config.json.';
 const AGENT_PROMPT = [AGENT_INTRO, '', ...AGENT_STEPS.map(({ run, text }, i) => `${i + 1}. ${run ? `Run \`${run}\`. ` : ''}${text}`), '', AGENT_RULE].join('\n');
@@ -249,8 +249,8 @@ function modelTable(models, total) {
   return `<table><thead><tr><th scope="col">Model</th><th scope="col">Tokens</th><th scope="col">List price</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-function embedCard(login, embed) {
-  return `<figure class="card"><a href="/${esc(login)}"><img src="/${esc(login)}.svg" width="900" height="380" loading="lazy" alt="Live token card for @${esc(login)}"></a><figcaption><code id="embed-code">${esc(embed)}</code><button class="copy" type="button" data-copy-target="embed-code">Copy</button></figcaption></figure>`;
+function embedCard(login, link) {
+  return `<figure class="card"><a href="/${esc(login)}"><img src="/${esc(login)}.svg" width="900" height="380" loading="lazy" alt="Live token card for @${esc(login)}"></a><figcaption><code id="card-link">${esc(link)}</code><button class="copy" type="button" data-copy-target="card-link">Copy link</button></figcaption></figure>`;
 }
 
 export function renderPage(login, s, years, year, host) {
@@ -265,11 +265,11 @@ export function renderPage(login, s, years, year, host) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>@${esc(login)} · tokengazer</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>${SITE_STYLE}</head>
 <body><div class="wrap">${siteHeader()}<main id="main">
-<section class="top"><h1>@${esc(login)}</h1><div class="pitch">${years.length > 1 ? `<nav class="years" aria-label="Activity year">${years.map((y) => `<a href="?year=${y}"${y === year ? ' aria-current="page"' : ''}>${y}</a>`).join('')}</nav>` : ''}<button type="button" class="button primary" data-copy-target="embed-code">Copy card for README</button></div></section>
+<section class="top"><h1>@${esc(login)}</h1><div class="pitch">${years.length > 1 ? `<nav class="years" aria-label="Activity year">${years.map((y) => `<a href="?year=${y}"${y === year ? ' aria-current="page"' : ''}>${y}</a>`).join('')}</nav>` : ''}<button type="button" class="button primary" data-copy-target="card-link">Copy card link</button></div></section>
 ${yearGraph(login, s, graphEnd)}
 ${s.tokens ? totals(s) : ''}
 <section class="models"><h2>Models</h2>${models}</section>
-<section class="embed"><h2>Take it with you.</h2><p>Paste this into a GitHub README, a portfolio, or anywhere Markdown renders.</p>${embedCard(login, `[![tokens](${host}/${login}.svg)](${host}/${login})`)}
+<section class="embed"><h2>Take it with you.</h2><p>A live SVG of your card. Use the link anywhere that shows an image.</p>${embedCard(login, `${host}/${login}.svg`)}
 <p class="note">Totals and models cover all time. Prices are API list prices, not subscription spend, and leave out models we have no price for. Days before local logs were kept are estimated from prompt history. Prompts, code and file paths never leave your machine.</p></section>
 </main>${siteFooter()}</div>${agentSetup(s, today)}${SITE_SCRIPT}</body></html>`;
 }
@@ -330,8 +330,8 @@ ${s.tokens ? yearGraph(EXAMPLE, s, today, `<a href="/${EXAMPLE}">@${EXAMPLE}</a>
 
 ✓ Signed in as @you
 ✓ Pushed 352 daily rows</pre></li>
-<li class="wide"><div><h3>Put it anywhere Markdown renders</h3><p>Your README, your portfolio, your résumé.</p></div>
-${embedCard(EXAMPLE, `[![tokens](${host}/<you>.svg)](${host}/<you>)`)}</li></ol>
+<li class="wide"><div><h3>Put it anywhere that shows an image</h3><p>Your README, your portfolio, your résumé.</p></div>
+${embedCard(EXAMPLE, `${host}/<you>.svg`)}</li></ol>
 <div class="handoff"><p>Rather not type? Your coding agent can do all three.</p><button type="button" class="button" data-agent>Get the setup prompt</button></div></section>
 <section class="private" id="privacy"><div><h2>This is everything<br>we publish.</h2><p>One row per day, tool and model, under your GitHub username. Prompts, responses, code, file paths and project names never leave your machine.</p><p>GitHub sign-in asks for no scopes. Your token is used once to identify you, then discarded.</p></div>
 <pre class="term">${esc(JSON.stringify(PUBLISHED_ROW, null, 2))}</pre></section>
@@ -354,11 +354,7 @@ Prompts, code, file paths and project names never leave the user's machine. GitH
 - \`npx tokengazer push\`: upload now. Without a terminal, skips if the last upload was under 12 hours ago; add \`--force\` to override.
 - \`npx tokengazer logout [--delete]\`: remove the background job and local key; \`--delete\` also erases the user's data from the server.
 
-Embed snippet (Markdown):
-
-\`\`\`md
-[![tokens](${host}/<github-username>.svg)](${host}/<github-username>)
-\`\`\`
+Card image link: ${host}/<github-username>.svg
 
 ## Public endpoints
 
