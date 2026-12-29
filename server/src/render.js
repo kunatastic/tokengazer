@@ -175,7 +175,7 @@ dialog{color:var(--fg);background:#1a181a;border:0;border-radius:14px;width:min(
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.year i{animation:none}}
 </style>`;
 
-const SITE_SCRIPT = `<script>
+const SITE_SCRIPT = `<script defer src="/_vercel/insights/script.js"></script><script>
 const dialog = document.getElementById('agent-dialog');
 document.querySelectorAll('[data-agent]').forEach(button => button.addEventListener('click', () => dialog.showModal()));
 document.getElementById('close-agent').addEventListener('click', () => dialog.close());

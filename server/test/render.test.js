@@ -127,3 +127,8 @@ test('pages and llms.txt offer the card as a plain SVG link', () => {
   assert.match(renderLlms('https://h'), /Card image link: https:\/\/h\/<github-username>\.svg/);
   for (const out of [page, renderLanding('https://h'), renderLlms('https://h')]) assert.doesNotMatch(out, /!\[tokens\]/);
 });
+
+test('landing and profile pages load Vercel Web Analytics', () => {
+  for (const html of [renderLanding('https://h'), renderPage('me', summarize([], '2026-01-01'), [2026], 2026, 'https://h')])
+    assert.match(html, /<script defer src="\/_vercel\/insights\/script\.js"><\/script>/);
+});
