@@ -94,3 +94,16 @@ test('/stats shows signups, active uploaders and event counts', async () => {
   assert.match(html, />42</);
   assert.ok(sql.every((q) => q.includes('tokengazer_events')));
 });
+
+test('/stats lists the 20 most viewed cards of signed-up users only', async () => {
+  const t = setup();
+  for (let i = 1; i <= 21; i++) t.DB.exec(`INSERT INTO users (github_id, login) VALUES (${100 + i}, 'user${i}')`);
+  const fakes = Array.from({ length: 30 }, (_, i) => ({ login: `fake${i}`, n: 1000 - i }));
+  const real = Array.from({ length: 21 }, (_, i) => ({ login: `user${i + 1}`, n: 500 - i }));
+  mock.method(globalThis, 'fetch', async (url, init) => {
+    if (init.body.includes('GROUP BY event, day')) return Response.json({ data: [] });
+    return Response.json({ data: [...fakes, ...real].slice(0, Number(init.body.match(/LIMIT (\d+)/)[1])) });
+  });
+  const html = await (await t.call('/stats', { headers: { authorization: `Basic ${btoa('admin:pw')}` } })).text();
+  assert.deepEqual([...html.matchAll(/<td>((?:user|fake)\d+)<\/td>/g)].map((m) => m[1]), real.slice(0, 20).map((r) => r.login));
+});

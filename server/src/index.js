@@ -171,14 +171,18 @@ async function stats(req, env) {
     return new Response('unauthorized', { status: 401, headers: { 'www-authenticate': 'Basic realm="tokengazer stats"' } });
   }
   const one = (sql) => env.DB.prepare(sql).bind().first();
-  const [users, machines, active, signups, events, topCards] = await Promise.all([
+  const [users, machines, active, signups, events, viewed] = await Promise.all([
     one('SELECT COUNT(*) n FROM users'),
     one('SELECT COUNT(*) n FROM machines'),
     one("SELECT COUNT(DISTINCT github_id) n FROM machines WHERE last_push_at > datetime('now', '-7 days')"),
     env.DB.prepare("SELECT date(created_at) day, COUNT(*) n FROM users WHERE created_at > datetime('now', '-30 days') GROUP BY day ORDER BY day DESC").bind().all(),
     analyticsSql(env, "SELECT blob1 AS event, toDate(timestamp) AS day, SUM(_sample_interval) AS n FROM tokengazer_events WHERE timestamp > NOW() - INTERVAL '30' DAY GROUP BY event, day ORDER BY day DESC"),
-    analyticsSql(env, "SELECT blob2 AS login, SUM(_sample_interval) AS n FROM tokengazer_events WHERE blob1 = 'card_view' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY login ORDER BY n DESC LIMIT 20"),
+    analyticsSql(env, "SELECT blob2 AS login, SUM(_sample_interval) AS n FROM tokengazer_events WHERE blob1 = 'card_view' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY login ORDER BY n DESC LIMIT 1000"),
   ]);
+  const { results: known } = await env.DB.prepare('SELECT login FROM users WHERE login IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify((viewed ?? []).map((r) => r.login))).all();
+  const signedUp = new Set(known.map((u) => u.login));
+  const topCards = viewed?.filter((r) => signedUp.has(r.login)).slice(0, 20);
   const html = renderStats({ users: users.n, machines: machines.n, active: active.n, signups: signups.results, events, topCards });
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
