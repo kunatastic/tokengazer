@@ -55,12 +55,12 @@ export function pushDue(home, now = Date.now()) {
   return !(elapsed >= 0 && elapsed < PUSH_INTERVAL_MS);
 }
 
-export async function push({ home, host, fetchImpl = fetch }) {
+export async function push({ home, host, fetchImpl = fetch, rows: allRows }) {
   const config = readConfig(home);
   if (!config?.api_key) throw new Error('not logged in — run: npx tokengazer login');
   const base = host || config.host || DEFAULT_HOST;
   let stored = 0;
-  for (const rows of chunkByDay(scan(home))) {
+  for (const rows of chunkByDay(allRows ?? scan(home))) {
     const res = await fetchImpl(`${base}/api/push`, {
       method: 'POST',
       headers: { authorization: `Bearer ${config.api_key}`, 'content-type': 'application/json' },
@@ -238,16 +238,21 @@ export async function login({ home, host = DEFAULT_HOST, log = console.log }) {
   log(`✓ Signed in as @${user}`);
   installSchedule(home);
   log('✓ Auto-refresh twice a day, with automatic updates');
-  log(`✓ Pushed ${await push({ home })} daily rows`);
+  log('  Reading your logs…');
+  const rows = scan(home);
+  log(`✓ Pushed ${await push({ home, rows })} daily rows`);
+  log(`\n${summary(rows)}`);
   const tip = cleanupTip(home);
   if (tip) log(`\n  ${tip}`);
   log(`\n  Your card:    ${host}/${user}.svg\n  Your profile: ${host}/${user}\n`);
 }
 
 export async function offerLogin(home, { ask = askTerminal, loginImpl = login } = {}) {
-  if (readConfig(home)?.api_key) return;
-  const answer = await ask('  Log in with GitHub to publish your card? Your daily token totals become public\n  and refresh twice a day in the background. [Y/n] ');
-  if (answer !== null && /^(y|yes)?$/i.test(answer.trim())) await loginImpl({ home });
+  if (readConfig(home)?.api_key) return false;
+  const answer = await ask('\n  Log in with GitHub to publish your card? Your daily token totals become public\n  and refresh twice a day in the background. [Y/n] ');
+  if (answer === null || !/^(y|yes)?$/i.test(answer.trim())) return false;
+  await loginImpl({ home });
+  return true;
 }
 
 export async function logout({ home, deleteData = false, log = console.log, unschedule = removeSchedule }) {
@@ -269,18 +274,14 @@ const fmt = (n) => {
   return String(Math.round(n));
 };
 
-export function summary(home) {
-  const rows = scan(home);
+export function summary(rows) {
   const sum = (f) => rows.filter(f).reduce((a, r) => a + tokensOf(r), 0);
   const days = new Set(rows.map((r) => r.day));
   const est = sum((r) => r.estimated);
-  const lines = [
+  return [
     `  ${est ? '~' : ''}${fmt(sum(() => true))} tokens over ${days.size} active days${est ? ` (${fmt(est)} estimated from prompt history)` : ''}`,
     `  ${fmt(sum((r) => r.tool === 'claude'))} Claude · ${fmt(sum((r) => r.tool === 'codex'))} Codex`,
     '',
     ...[...days].sort().slice(-7).map((d) => `  ${d}  ${fmt(sum((r) => r.day === d)).padStart(6)}`),
-  ];
-  const config = readConfig(home);
-  if (config?.api_key) lines.push('', `  Profile: ${config.host}/${config.login}`);
-  return lines.join('\n');
+  ].join('\n');
 }

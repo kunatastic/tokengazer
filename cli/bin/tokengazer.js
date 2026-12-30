@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { homedir } from 'node:os';
 import { login, logout, offerLogin, offerUpdate, push, pushDue, pushWithNewer, readConfig, summary } from '../src/cli.js';
+import { scan } from '../src/logs.js';
 
 const home = homedir();
 const [cmd, ...args] = process.argv.slice(2);
@@ -9,9 +10,12 @@ try {
   const interactive = process.stdin.isTTY && process.stdout.isTTY && cmd !== 'push';
   if (interactive && (await offerUpdate(home, process.argv.slice(2)))) process.exit();
   if (!cmd) {
-    console.log(`\n${summary(home)}\n`);
-    if (interactive) await offerLogin(home);
-    else if (!readConfig(home)?.api_key) console.log('  Publish your graph: npx tokengazer login\n');
+    if (!interactive || !(await offerLogin(home))) {
+      console.log(`\n${summary(scan(home))}\n`);
+      const config = readConfig(home);
+      if (config?.api_key) console.log(`  Profile: ${config.host}/${config.login}\n`);
+      else console.log('  Publish your graph: npx tokengazer login\n');
+    }
   }
   else if (cmd === 'login') await login({ home });
   else if (cmd === 'push') {
