@@ -13,7 +13,7 @@ A GitHub-style contribution graph for the AI tokens you burn in Claude Code and 
 npx tokengazer
 ```
 
-It shows your stats locally, then asks if you want to publish. Nothing is uploaded unless you say yes and sign in with GitHub. After that, your card refreshes twice a day.
+It asks if you want to publish, then shows your stats. Nothing is uploaded unless you say yes and sign in with GitHub. After that, your card refreshes twice a day.
 
 You get a link to your live card, an SVG you can use anywhere that shows an image:
 
@@ -42,7 +42,7 @@ Only daily totals per tool and model: `day, tool, model, input, output, cache_re
 
 | | |
 | --- | --- |
-| `tokengazer` | Local summary, then offers to log in if you haven't |
+| `tokengazer` | Offers to log in if you haven't, then shows a local summary |
 | `tokengazer login` | GitHub device login, installs a job that uploads twice a day (launchd on macOS, crontab on Linux), first push |
 | `tokengazer push [--force]` | Upload now. Without a terminal, skips if the last upload was under 12 hours ago unless `--force` is given |
 | `tokengazer logout [--delete]` | Remove the background job and local key; `--delete` also erases your data from the server |

@@ -169,7 +169,8 @@ test('pushWithNewer: false when there is no newer version or it fails, so this v
 test('offerLogin: Enter or yes logs in, anything else does not', async () => {
   for (const [answer, expected] of [['', 1], ['y', 1], ['Yes', 1], ['n', 0], ['no', 0], ['what?', 0], [null, 0]]) {
     let logins = 0;
-    await offerLogin(mkdtempSync(join(tmpdir(), 'tg-')), { ask: async () => answer, loginImpl: async () => { logins++; } });
+    const loggedIn = await offerLogin(mkdtempSync(join(tmpdir(), 'tg-')), { ask: async () => answer, loginImpl: async () => { logins++; } });
+    assert.equal(loggedIn, expected === 1);
     assert.equal(logins, expected, `answer ${JSON.stringify(answer)}`);
   }
 });
