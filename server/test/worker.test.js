@@ -63,8 +63,8 @@ test('GET /llms.txt describes the endpoints for this host', async () => {
   assert.match(body, /https:\/\/h\/<github-username>\.svg/);
 });
 test('PUBLIC_HOST overrides the request origin in links', async () => {
-  const res = await handler.fetch(new Request('https://h/llms.txt'), { ...env, PUBLIC_HOST: 'https://tokengazer.vercel.app' });
-  assert.match(await res.text(), /https:\/\/tokengazer\.vercel\.app\/<github-username>\.svg/);
+  const res = await handler.fetch(new Request('https://h/llms.txt'), { ...env, PUBLIC_HOST: 'https://tokengazer.dev' });
+  assert.match(await res.text(), /https:\/\/tokengazer\.dev\/<github-username>\.svg/);
 });
 
 const CDN = 'vercel-cdn-cache-control';
