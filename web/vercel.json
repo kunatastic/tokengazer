@@ -1,3 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/:path((?!api/|.*\\.(?:svg|json)$).*)",
+      "has": [{ "type": "host", "value": "tokengazer.vercel.app" }],
+      "destination": "https://tokengazer.dev/:path",
+      "permanent": true
+    }
+  ],
   "rewrites": [{ "source": "/(.*)", "destination": "https://tokengazer.tokengazer-server.workers.dev/$1" }]
 }
